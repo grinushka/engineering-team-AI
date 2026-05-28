@@ -1,0 +1,116 @@
+design_task:
+  description: >
+    Engineering Lead: produce a detailed design for the backend module implementing the
+    grocery budgeting & pantry-stock system. Everything should fit in one Python module named
+    {module_name} and the main class must be named {class_name}.
+    Output the design in Markdown only. The design should include:
+      - module-level overview
+      - class(es) with method signatures and docstrings
+      - data models (in-memory structures), invariants, and error/exception types
+      - examples of typical method call flows (short)
+      - notes about testability and a small list of edge cases to cover in tests
+    The module must be self-contained so it can be tested or wired into a simple UI.
+  expected_output: >
+    A detailed design for the engineer in Markdown describing classes, methods, data structures,
+    error handling, and example usage. The design file must be saved to:
+    output/{module_name}_design.md
+  agent: engineering_lead
+  output_file: output/grocery_budget_design.md
+
+code_task:
+  description: >
+    Backend Engineer: implement the design produced by the Engineering Lead.
+    Produce a single, self-contained Python module named {module_name}.py that implements
+    the GroceryBudgetManager class and any helper classes/exceptions described in the design.
+    The module must:
+      - export a module-level dictionary AVAILABLE_INGREDIENTS initialized with default ingredients: {"milk": 1.5, "eggs": 0.2, "rice": 0.3}
+      - provide a get_ingredient_price(name) function that looks up prices from AVAILABLE_INGREDIENTS
+      - provide an add_available_ingredient(name, price) function that adds a new ingredient with its price to AVAILABLE_INGREDIENTS
+      - provide a get_all_available_ingredients() function that returns the current AVAILABLE_INGREDIENTS dictionary
+      - The GroceryBudgetManager class should initialize pantry_inventory as a dictionary containing all ingredients
+        from AVAILABLE_INGREDIENTS at the time of initialization, each with quantity 0. This ensures all ingredients
+        are tracked in the pantry from the start.
+      - When new ingredients are added via add_available_ingredient(), existing GroceryBudgetManager instances
+        should be updated externally (the UI layer handles this) to include the new ingredient in their pantry_inventory.
+      - be runnable (no external dependencies required)
+      - include docstrings for public methods
+      - raise clear exceptions for invalid operations (budget overdraw, insufficient pantry quantity, duplicate ingredient, etc.)
+    The file should be ready to save as output/{module_name}.
+    IMPORTANT: Output ONLY the raw Python source (no markdown, no triple-backticks). 
+  expected_output: >
+    A python module grocery_budget.py implementing the design and satisfying the requirements.
+    The file should be saved to: output/grocery_budget
+  agent: backend_engineer
+  context:
+    - design_task
+  output_file: output/grocery_budget.py
+
+frontend_task:
+  description: >
+    Frontend Engineer (Gradio): create a minimal Gradio demo app (module app.py) that imports
+    GroceryBudgetManager, AVAILABLE_INGREDIENTS, add_available_ingredient, and get_all_available_ingredients
+    from grocery_budget and demonstrates core flows:
+      - set initial budget
+      - make purchase (show budget change and pantry update)
+      - consume/remove ingredient (show pantry update)
+      - view transactions and inventory
+      - add new ingredient (specify name and price in dollars, then refresh the dropdown)
+
+    Tabs which will be available for users:
+      - Set Budget
+      - Make Purchase
+      - Consume/Remove Ingredient
+      - View Transactions & Inventory
+      - Manage Ingredients
+
+    IMPORTANT UI REQUIREMENTS:
+      1. For ingredient selection in the "Make Purchase", "Consume/Remove Ingredient" and "Add New Ingredient" tabs, use a gr.Dropdown component.
+         The dropdown choices should be built from AVAILABLE_INGREDIENTS, displaying each ingredient
+         with its price (e.g. "milk - $1.50", "eggs - $0.20", "rice - $0.30").
+         Extract just the ingredient name when making the purchase.
+      2. Add a separate "Manage Ingredients" tab where users can:
+         - Add a new ingredient by entering its name (text input) and price in dollars (number input)
+         - View the current list of all available ingredients with their prices
+         - After adding a new ingredient, update/refresh the purchase and consume dropdowns to include the new ingredient
+         - CRITICAL: When a new ingredient is added to AVAILABLE_INGREDIENTS and a manager instance exists,
+           ensure the manager's pantry_inventory is updated to include the new ingredient with quantity 0.
+           This ensures consistency between available ingredients and pantry tracking.
+      3. Dropdown updates: When adding new ingredients, the function should return updated dropdown choices
+         that will be automatically applied to both the purchase_ingredient_dd and consume_ingredient_dd dropdowns
+         via Gradio's reactive outputs system.
+      4. gr.JSON components are not interactive, so they should be used to display data only (no "interactive" flag).
+    Keep UI simple (single-user), no auth, just a demo of the backend behavior.
+    The app module should run as-is in the same directory as grocery_budget.py.
+    IMPORTANT: Output ONLY the raw Python source for app.py (no markdown nor code fences).
+  expected_output: >
+    A runnable Gradio app module app.py for manual demo/testing, saved to output/app.py.
+  agent: frontend_engineer
+  context:
+    - code_task
+  output_file: output/app.py
+
+test_task:
+  description: >
+    Test Engineer: write unit tests for grocery_budget.py. Create test_grocery_budget.py in the same directory.
+    Tests should cover:
+      - account creation and initial budget (test with valid and invalid budgets)
+      - successful purchases and budget deduction
+      - prevention of purchases exceeding budget
+      - pantry quantity increases on purchase
+      - pantry_inventory initialization (verify all AVAILABLE_INGREDIENTS are in pantry with 0 quantity at start)
+      - consuming ingredients and preventing consuming more than available
+      - transaction listing correctness and total spent calculation
+      - adding new ingredients with valid name and price via add_available_ingredient()
+      - preventing duplicate ingredient names when adding
+      - preventing negative or zero prices when adding ingredients
+      - verifying get_all_available_ingredients returns correct data
+      - edge cases listed by the design doc
+    Use only the Python standard library unittest module. Import the actual functions and classes from grocery_budget.py.
+    Save as output/test_grocery_budget.py.
+    IMPORTANT: Output ONLY the raw Python test source (no markdown nor fences). 
+  expected_output: >
+    A test module test_grocery_budget.py that exercises grocery_budget.py and verifies correctness.
+  agent: test_engineer
+  context:
+    - code_task
+  output_file: output/test_grocery_budget.py
